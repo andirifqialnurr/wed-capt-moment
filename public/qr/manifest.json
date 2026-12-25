@@ -1,0 +1,14 @@
+{
+  "origin": "http://localhost:3000",
+  "productionReady": false,
+  "codes": [
+    {
+      "action": "moments",
+      "target": "http://localhost:3000/q/ivory-garden/moments"
+    },
+    {
+      "action": "twibbon",
+      "target": "http://localhost:3000/q/ivory-garden/twibbon"
+    }
+  ]
+}
