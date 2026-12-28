@@ -106,6 +106,8 @@ Breakpoint berikut adalah titik awal berdasarkan kebutuhan konten, bukan daftar 
 
 TV tidak cukup ditangani dengan memperbesar semua layout melalui media query. Sediakan rute **`/e/{slug}/display`** yang dipilih eksplisit untuk menampilkan QR besar, nama acara, dan slideshow foto approved. Pada TV 4K, browser dapat melaporkan CSS viewport 1920 piksel atau ukuran lain.
 
+Implementasi reflow terbaru menggunakan container queries berbasis rem agar kolom dan navigasi juga menyesuaikan pembesaran teks, bukan hanya lebar layar. Gutter horizontal tidak ikut membesar sampai menghabiskan bidang konten. Galeri dapat menjadi satu kolom pada ruang sangat sempit, bingkai memakai auto-fit, dan dialog kamera memakai dua kolom pada landscape pendek. Teks yang merupakan bagian artwork mengikuti ukuran artwork; instruksi dan informasi acara di luar artwork tetap dapat diperbesar. Cakupan aktual dan hasil tes dicatat dalam [laporan responsivitas](RESPONSIVE-UI.md).
+
 Mode display memiliki safe area sekitar 5%, jenis huruf besar yang diuji dari jarak venue, tombol jeda slideshow, tanpa musik autoplay, tanpa formulir upload. Album privat memerlukan session display dari admin, token pendek umur di cookie dan otorisasi server; kredensial tidak masuk QR publik. MVP display dapat menampilkan QR statis saja; slideshow baru aktif setelah pipeline approved tersedia.
 
 Landscape pendek tidak memakai tinggi hero wajib. Gunakan `min-height` berbasis konten dan `svh/dvh` hanya bila perlu. Keyboard virtual tidak boleh menutupi tombol final. Uji 320, 390, 640, 768, 1024, 1440, 1920, 2560, dan 3840 piksel, ditambah ukuran di antara breakpoint.
@@ -125,11 +127,17 @@ Navigasi mengikuti bagian yang benar-benar ada. Kutipan keagamaan, cerita pasang
 
 ### Upload momen
 
-Header acara ringkas, penjelasan privasi, identitas dan kuota, pemilih foto, daftar preview dengan status per file, persetujuan, dan tombol pengiriman. Tidak ada navbar marketing atau bunga di belakang field.
+Header acara ringkas, penjelasan privasi, kuota browser dari server, pemilih foto, daftar preview dengan status per file, persetujuan, dan tombol pengiriman. Sesi anonim dibuat tanpa layar login, email, OTP, atau kode personal. Jelaskan “7 foto dari browser ini” tanpa menjanjikan identitas perangkat fisik. Tidak ada navbar marketing atau bunga di belakang field.
 
 ### Studio twibbon
 
-Pilihan bingkai berlabel, preview besar, pemilih foto, kontrol crop, “Reset posisi”, “Unduh foto”, dan “Kirim ke album”. Preview bukan canvas kosong yang menyerupai hasil akhir; tampilkan instruksi sampai ada foto.
+Pilihan bingkai berlabel, preview besar, Buka kamera atau pemilih foto, kontrol crop, “Reset posisi”, “Unduh foto”, dan “Kirim ke album”. Preview bukan canvas kosong yang menyerupai hasil akhir; tampilkan instruksi sampai ada foto.
+
+Kamera dibuka sebagai dialog native setelah tindakan pengguna, bukan saat halaman pertama dimuat. Pertahankan ivory/green dan judul serif, tetapi tanpa bunga menutupi live view. Kamera memakai rasio 4:5, mode cermin, pilihan sumber bila tersedia, Ambil foto, review, Gunakan foto, dan Ambil ulang. Close/Escape harus melepas track dan mengembalikan fokus. Jangan meminta mikrofon atau menyimpan foto otomatis. Jika ditolak, tidak didukung, atau bukan secure context, tampilkan alasan dan galeri sebagai alternatif. Lihat [laporan kamera](CAMERA-UI.md) untuk batas platform dan bukti uji.
+
+### Perlengkapan acara
+
+Rute `/e/{slug}/kit` menggabungkan pilihan poster A4, kartu meja A6 landscape, dan TV 16:9 dengan pratinjau dokumen nyata. Pada ponsel susun satu kolom, tablet kelompokkan pengaturan, desktop letakkan pengaturan di kiri dan dokumen di kanan. Radio memilih format dan fungsi QR. Origin dapat diubah untuk tes LAN tanpa mengklaim domain sudah aktif. QR hitam pada putih, quiet zone empat modul, bunga di luar modul, dan teks pada bidang solid. Ukuran cetak menggunakan mm; mode TV menggunakan fullscreen dengan tombol keluar. Lihat [laporan UI perlengkapan](EVENT-KIT-UI.md) untuk alasan terperinci dan hasil PDF.
 
 ## 8. Komponen dan perilaku
 
@@ -137,7 +145,7 @@ Pilihan bingkai berlabel, preview besar, pemilih foto, kontrol crop, “Reset po
 | --- | --- |
 | Tombol primer | Default, hover ber-garis bawah/penekanan bentuk, pressed, loading berteks, disabled nyata; minimum 44 × 44 px, utama 48 px tinggi |
 | Link | Tujuan nyata, teks spesifik, underline untuk link inline; link ikon tetap punya nama aksesibel |
-| Input/OTP | Label terlihat, hint, error terhubung dengan `aria-describedby`, paste OTP didukung |
+| Input dan login admin | Label terlihat, hint, error terhubung dengan `aria-describedby`; tidak ada input email/OTP/login untuk upload tamu |
 | Pemilih foto | Tombol file native; drag-and-drop opsional, bukan satu-satunya cara |
 | Item upload | Thumbnail, nama aman, ukuran, progres, status tertulis, retry/hapus sesuai state |
 | Kuota | Angka dari server, bedakan slot digunakan dan sedang diproses; bukan meter dekoratif |

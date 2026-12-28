@@ -1,6 +1,6 @@
 # Implementasi, pengujian, dan deployment
 
-Status: dokumen rencana. Demo lokal pada tahap B sudah dibuat dan diuji, kecuali deployment publik. Status aktual dan batas penyerahan ada di [laporan demo](DEMO-STATUS.md). Tahap produksi C–E belum selesai.
+Status: dokumen rencana. Demo lokal pada tahap B sudah dibuat dan diuji, kecuali deployment publik. Status aktual dan batas penyerahan ada di [laporan demo](DEMO-STATUS.md). Fondasi backend C1 sudah tersedia dan diuji; tahap C secara keseluruhan serta D–E belum selesai. Lihat [fondasi backend](BACKEND-FOUNDATION.md) untuk API yang aktif dan konfigurasi.
 
 ## 1. Tahapan pekerjaan
 
@@ -24,7 +24,11 @@ Hasil: contoh website yang bisa dibuka dan hasil twibbon yang benar-benar bisa d
 
 ### Tahap C: data, identitas, dan upload produksi
 
-Migrasi database, RLS, role admin, OTP email melalui SMTP yang dikonfigurasi, klaim undangan, MFA admin, kuota transaksional, storage privat, worker normalisasi, retry, cleanup, dan daftar status tamu.
+**C1 selesai:** schema/migrasi PostgreSQL, RLS, akun runtime non-owner, sesi cookie anonim, kuota gabungan, reservasi idempoten, cancel/expiry/cleanup, serta integration test database dan HTTP. UI tetap demo lokal; binary belum diterima. PostgreSQL/Supabase persisten dan origin staging belum dikonfigurasi karena credential/domain belum tersedia.
+
+**C2 berikutnya:** private staging, transfer file dan worker validasi/normalisasi, lalu integrasi client. Ringkasan target tahap C tetap:
+
+Migrasi database, RLS, role dan login admin dengan MFA, sesi tamu anonim melalui cookie HttpOnly tanpa login tamu, kuota transaksional per browser/acara, storage privat, worker normalisasi, retry, cleanup, dan daftar status tamu. Tidak ada alur OTP email atau klaim undangan personal untuk pengunggah.
 
 Hasil: foto diterima secara persisten dan kuota diuji terhadap concurrency, belum menyatakan foto masuk Drive sebelum tahap berikutnya.
 
@@ -110,7 +114,7 @@ Contoh nama konfigurasi, bukan nilai rahasia:
 | `GOOGLE_REDIRECT_URI` | Server | Callback allowlist per environment |
 | `GOOGLE_TOKEN_SECRET_REF` | Secret manager | Lokasi token terenkripsi; per koneksi dapat punya referensi sendiri |
 | `UPSTASH_REDIS_REST_URL/TOKEN` | Server | Rate limit |
-| SMTP provider | Dashboard Auth / secret | Pengiriman OTP, domain dan batas kirim |
+| Provider login admin | Dashboard Auth / secret | Konfigurasi login pengelola dan MFA; email/SMTP hanya jika metode admin yang dipilih memerlukannya, bukan untuk tamu |
 | Worker service account | Cloud IAM | Akses minimum menjalankan worker dan membaca secret |
 
 Jangan menaruh nilai rahasia di dokumen, `.env.example`, log CI, atau commit. Nilai folder Drive disimpan per event di database, bukan diisi pengguna pada request upload. `.env.local` diabaikan git.
@@ -118,11 +122,11 @@ Jangan menaruh nilai rahasia di dokumen, `.env.example`, log CI, atau commit. Ni
 ## 4. Checklist deployment
 
 1. Buat akun layanan, pilih paket dan region, cek biaya minimum, batas storage/egress dan kebijakan akun. Jangan berasumsi free tier cukup untuk hari acara.
-2. Terapkan migrasi dan RLS di staging, lalu jalankan pengujian menggunakan role tamu nyata, bukan hanya service role.
-3. Konfigurasikan OTP, SMTP, SPF/DKIM/DMARC, redirect allowlist, dan MFA admin. Uji deliverability ke penyedia email umum.
+2. Terapkan migrasi dan RLS di staging. Uji sesi anonim milik dua browser berbeda, akses lintas event, dan policy yang menolak akses langsung client ke data privat; jangan hanya menguji happy path service role.
+3. Konfigurasikan login dan MFA admin. Uji penerbitan cookie tamu tanpa login, atribut cookie, expiry, rotasi yang mempertahankan kuota, rate limit, serta Origin/CSRF. SMTP/deliverability hanya diuji bila dipakai untuk login admin.
 4. Buat OAuth consent screen Google, scope minimum, callback per environment, dan koneksi akun penyelenggara.
 5. Tinjau status testing/production aplikasi OAuth. Refresh token pada konfigurasi testing tertentu dapat berumur pendek; jangan mengandalkannya untuk hari acara. Ikuti persyaratan verifikasi dan kebijakan Google yang berlaku.
-6. Buat bucket privat, batas ukuran, izin signed upload, dan larangan overwrite. Uji URL kedaluwarsa dan upload dari akun lain.
+6. Buat bucket privat, batas ukuran, izin signed upload, dan larangan overwrite. Uji URL kedaluwarsa dan akses/upload milik sesi tamu lain.
 7. Deploy worker container dengan decoder gambar yang didukung, limit CPU/memory/concurrency/timeout, serta akses rahasia minimum.
 8. Konfigurasikan scheduler IAM, job lease, retry, dan cleanup; uji dua worker bersamaan.
 9. Deploy web staging, jalankan suite end-to-end, periksa console, network, dan cache header.
@@ -139,7 +143,7 @@ Tidak melakukan deploy berbayar, membuat akun, atau mengubah sharing folder menj
 | Area | Skenario minimum | Bukti yang dicatat |
 | --- | --- | --- |
 | Kuota | 7 diterima, kedelapan ditolak; dua tab masing-masing meminta slot terakhir | Hasil transaksi dan total slot |
-| Identitas | kode sudah dipakai, akun berbeda, guest nonaktif, pemulihan akun | Respons 403/409 dan kuota tetap |
+| Identitas anonim | cookie valid/hilang/kedaluwarsa, guest nonaktif, dua tab, browser/profil lain, rotasi token | Reload/rotasi valid mempertahankan kuota; browser baru dapat mendapat kuota baru sebagai batas yang disetujui |
 | Idempotensi | retry reserve/finalize, key sama dengan payload berbeda | Satu hasil logis, konflik tepat |
 | Expiry | token upload habis, cleanup dan finalize bersamaan, object terlambat muncul | Slot tidak bocor, orphan terhapus |
 | File | MIME palsu, file terlalu besar, pixel bomb, animasi, HEIC, EXIF GPS | Penolakan dan metadata hasil tersanitasi |
@@ -182,17 +186,17 @@ Gate empat bagian: hard gate fungsi/kejujuran/aksesibilitas, alasan teknik visua
 
 ## 7. Observabilitas dan runbook acara
 
-Pantau antrean tertua, kegagalan normalisasi, rasio error upload, penolakan kuota, kapasitas staging, status koneksi Drive, retry, dan worker heartbeat. Jangan mencatat isi foto, OTP, signed URL, token undangan, atau email lengkap pada log operasional.
+Pantau antrean tertua, kegagalan normalisasi, rasio error upload, penolakan kuota, kapasitas staging, status koneksi Drive, retry, dan worker heartbeat. Jangan mencatat isi foto, signed URL, token cookie tamu, credential admin, atau email lengkap pada log operasional.
 
 Usulan alert: pekerjaan tertunda melebihi 5 menit, kegagalan beruntun, token Drive invalid, dan kapasitas mendekati batas yang disepakati. Ambang ini dikalibrasi di staging, bukan klaim SLA.
 
 ### Sebelum hari acara
 
 - Pastikan QR benar dan dua fungsi berbeda.
-- Pastikan email OTP terkirim dan kode undangan per orang tersedia.
+- Pastikan scan menuju upload tanpa login dan kuota tetap sama setelah reload atau berpindah ke studio twibbon pada browser yang sama.
 - Uji upload dari jaringan venue, termasuk sinyal lemah.
 - Periksa Drive dan staging memiliki ruang cadangan.
-- Siapkan admin moderator dan panitia bantuan bagi tamu yang kesulitan login.
+- Siapkan admin moderator dan panitia bantuan bagi tamu yang cookie atau penyimpanan browsernya tidak tersedia.
 - Siapkan instruksi menyimpan foto di ponsel jika jaringan mati. Tidak menjanjikan antrean browser bertahan setelah tab ditutup.
 
 ### Drive atau jaringan terganggu
@@ -209,7 +213,7 @@ Rollback web ke build stabil tanpa menghapus upload. Migrasi database memakai pe
 
 ## 8. Biaya dan tanggung jawab
 
-Komponen biaya: domain, hosting web, database/Auth, email OTP, staging dan egress, worker/Scheduler, Redis, Google Drive storage, serta backup/monitoring. Nilainya dihitung setelah volume tamu dan paket layanan dipilih; tidak ada janji biaya nol.
+Komponen biaya: domain, hosting web, database/Auth khusus admin, staging dan egress, worker/Scheduler, Redis, Google Drive storage, serta backup/monitoring. Nilainya dihitung setelah volume tamu dan paket layanan dipilih; tidak ada janji biaya nol.
 
 Pemilik menyediakan akun Drive, domain, data acara, izin aset, kebijakan akses, kontak privasi, dan moderator. Implementasi menyediakan konfigurasi, kode, pengujian, dokumentasi dan panduan operasional. Persetujuan publikasi album tetap tanggung jawab penyelenggara.
 
@@ -219,10 +223,10 @@ Pemilik menyediakan akun Drive, domain, data acara, izin aset, kebijakan akses, 
 | --- | --- | --- |
 | Identitas demo | Data contoh yang ditandai | Nama/tanggal/venue asli bisa diganti kemudian |
 | Tema | Ivory Botanical | Floral padat pada sampul, formulir tetap tenang |
-| Batas 7 foto | Gabungan foto biasa + twibbon | Download twibbon tidak dibatasi |
-| Verifikasi upload | OTP email + undangan unik per orang | Lebih ketat, tetapi ada langkah tambahan untuk tamu |
+| Batas 7 foto | Gabungan foto biasa + twibbon per browser/acara | Download twibbon tidak dibatasi |
+| Identitas upload, disetujui | Tanpa login; sesi anonim dengan cookie dan kuota server | Browser lain/incognito/hapus cookie dapat mendapat kuota baru; tidak menjamin identitas perangkat fisik |
 | Album langsung Drive | Terbatas atau siapa pun dengan tautan, dipilih pemilik | Akses mudah dengan tautan berarti tautan dapat diteruskan |
-| Sebelum pilihan sharing disetujui | Drive privat, galeri aplikasi untuk tamu | Belum memenuhi akses langsung Drive untuk seluruh tamu |
+| Sebelum pilihan sharing disetujui | Drive dan album bersama privat; status unggahan sendiri tersedia melalui sesi cookie | Galeri siapa pun dengan tautan baru dibuka setelah persetujuan; cookie anonim bukan bukti kehadiran |
 | Moderasi | Manual sebelum publikasi | Memerlukan moderator; album tidak selalu langsung terisi |
 | Foto ditolak/dihapus | Tidak mengembalikan kuota | Mencegah siklus upload tanpa batas |
 | Input | JPEG/PNG/WebP, 10 MiB/file | HEIC perlu konversi pada MVP |

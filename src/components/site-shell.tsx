@@ -2,11 +2,12 @@ import Link from "next/link";
 import { event } from "@/lib/event";
 import { Icon } from "./icon";
 
-export function Header({ active = "invitation" }: { active?: "invitation" | "moments" | "twibbon" | "album" }) {
+export function Header({ active = "invitation" }: { active?: "invitation" | "moments" | "twibbon" | "album" | "kit" }) {
   const links = [
     { href: event.base, label: "Undangan", key: "invitation" },
     { href: `${event.base}/album`, label: "Album kenangan", key: "album" },
     { href: `${event.base}/twibbon`, label: "Studio twibbon", key: "twibbon" },
+    { href: `${event.base}/kit`, label: "Perlengkapan", key: "kit" },
   ];
   return <>
     <div className="demo-strip">DEMO UNDANGAN <span>Nama, tanggal, lokasi, dan foto adalah contoh.</span></div>
@@ -20,11 +21,11 @@ export function Header({ active = "invitation" }: { active?: "invitation" | "mom
 }
 
 export function Footer() {
-  return <footer className="site-footer container"><Link href={event.base} className="footer-name">Alya <em>&</em> Raka</Link><p>Sebuah hari. Begitu banyak kenangan.</p><nav aria-label="Informasi"><Link href="/privasi">Privasi & mode demo</Link><Link href="/kredit">Kredit aset</Link><Link href={`${event.base}/display`}>QR acara</Link></nav><small>Ivory Botanical · Contoh undangan digital</small></footer>;
+  return <footer className="site-footer container"><Link href={event.base} className="footer-name">Alya <em>&</em> Raka</Link><p>Sebuah hari. Begitu banyak kenangan.</p><nav aria-label="Informasi"><Link href="/privasi">Privasi & mode demo</Link><Link href="/kredit">Kredit aset</Link><Link href={`${event.base}/kit`}>Cetak QR acara</Link><Link href={`${event.base}/display`}>QR layar venue</Link></nav><small>Ivory Botanical · Contoh undangan digital</small></footer>;
 }
 
 export function DemoNotice({ compact = false }: { compact?: boolean }) {
-  return <aside className={`demo-notice ${compact ? "compact" : ""}`}><span className="demo-label">MODE DEMO</span><p>{compact ? "Foto hanya tersimpan di browser ini, bukan di Google Drive." : "Coba alurnya tanpa mengirim foto ke mana pun. Foto disimpan di browser ini. Google Drive dan verifikasi tamu belum terhubung."}</p></aside>;
+  return <aside className={`demo-notice ${compact ? "compact" : ""}`}><span className="demo-label">MODE DEMO</span><p>{compact ? "Foto hanya tersimpan di browser ini, bukan di Google Drive." : "Coba alurnya tanpa mengirim foto ke mana pun. Foto disimpan di browser ini. Google Drive dan kuota server belum terhubung. Tamu tidak perlu login."}</p></aside>;
 }
 
 export function Floral({ className = "" }: { className?: string }) {

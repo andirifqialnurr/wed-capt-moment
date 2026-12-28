@@ -65,6 +65,34 @@ test("photo upload is local, persists after reload, and can be reset", async ({ 
   expect(writes).toEqual([]);
 });
 
+test("legacy Blob photos remain readable after the portable storage update", async ({ page }) => {
+  await page.goto(`${base}/moments`);
+  await expect(page.getByText("0 dari 7 foto sudah digunakan")).toBeVisible();
+  const dimensions = await sharp(photo).metadata();
+  await page.evaluate(async ({ width, height }) => {
+    const blob = await (await fetch("/demo/flowers.jpg")).blob();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("ivory-garden-demo-v1", 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").add({ id: "legacy-blob", name: "legacy-flowers.jpg", blob, source: "camera", width, height, createdAt: new Date().toISOString() });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }, { width: dimensions.width!, height: dimensions.height! });
+  await page.goto(`${base}/album`);
+  await expect(page.locator(".guest-photo")).toHaveCount(1);
+  await expect.poll(() => page.locator(".guest-photo img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(dimensions.width);
+  await page.locator(".guest-photo").click();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh foto", exact: true }).click();
+  const downloaded = await waiting;
+  expect(await readFile((await downloaded.path())!)).toEqual(await readFile(photo));
+});
+
 test("twibbon exports all three real PNGs, reset works, and shares the seven-photo quota", async ({ page }) => {
   await page.goto(`${base}/twibbon`);
   await expect(page.getByRole("button", { name: "Unduh foto PNG" })).toBeDisabled();

@@ -1,6 +1,6 @@
 # Arsitektur aplikasi
 
-Status: rancangan arsitektur MVP produksi. Demo Next.js dengan penyimpanan browser sudah tersedia, tetapi backend produksi dalam dokumen ini belum diimplementasikan. Lihat [status demo](DEMO-STATUS.md). Aturan produk mengikuti [PRD](PRD.md).
+Status: rancangan arsitektur MVP produksi. Demo Next.js dengan penyimpanan browser sudah tersedia. Fondasi C1 (PostgreSQL, sesi anonim, ledger/reservasi kuota, dan boundary API) sudah diimplementasikan; transfer media, admin, worker, dan Drive masih merupakan rancangan produksi. Implementasi dan perbedaannya dari target lengkap dijelaskan dalam [fondasi backend](BACKEND-FOUNDATION.md). Lihat [status demo](DEMO-STATUS.md). Aturan produk mengikuti [PRD](PRD.md).
 
 ## 1. Pilihan tech stack
 
@@ -12,7 +12,8 @@ Status: rancangan arsitektur MVP produksi. Demo Next.js dengan penyimpanan brows
 | Validasi | Zod pada input API dan konfigurasi | Kontrak request jelas, pemeriksaan tetap di server |
 | Database | Supabase PostgreSQL | Transaksi, constraint, RLS, dan antrean pekerjaan persisten |
 | Akses data server | Drizzle ORM + migrasi SQL | Tipe TypeScript dan SQL eksplisit untuk penguncian kuota |
-| Identitas | Supabase Auth email OTP; TOTP untuk admin | Tidak membuat sistem password sendiri |
+| Identitas tamu | Sesi anonim server + cookie HttpOnly | Tanpa login, Gmail, OTP, atau fingerprinting; kuota per browser |
+| Identitas admin | Supabase Auth + MFA/TOTP | Login hanya untuk pengelola; koneksi OAuth Drive terpisah |
 | Staging media | Supabase Storage bucket privat | Browser upload langsung, tidak melewati batas body serverless |
 | Album final | Google Drive API v3 | Album dimiliki penyelenggara, bukan akun tamu |
 | Worker media | Container Node.js di Cloud Run Jobs + Sharp | Normalisasi gambar dan retry Drive di luar request web |
@@ -31,7 +32,7 @@ Alternatif VPS satu container dapat mengurangi jumlah vendor, tetapi memindahkan
 ```mermaid
 flowchart TD
     Guest[Browser tamu] --> Web[Next.js / Vercel]
-    Guest --> Auth[Supabase Auth]
+    Admin --> Auth[Supabase Auth khusus admin]
     Web --> DB[(PostgreSQL)]
     Web --> Limit[Redis rate limit]
     Guest -->|signed upload terbatas| Staging[Storage privat]
@@ -40,7 +41,7 @@ flowchart TD
     Worker --> Staging
     Worker -->|OAuth penyelenggara| Drive[Google Drive album acara]
     Admin[Admin dengan MFA] --> Web
-    Web -->|media terotorisasi| Gallery[Galeri khusus tamu]
+    Web -->|media approved sesuai kebijakan| Gallery[Galeri acara]
     Gallery --> Staging
 ```
 
@@ -48,9 +49,9 @@ Worker polling pekerjaan database berstatus siap melalui lease. Worker tidak ber
 
 ## 3. Batas kepercayaan
 
-- Browser hanya dipercaya sebagai input, bukan sebagai otoritas identitas, ukuran file, status pembayaran kuota, atau keberhasilan Drive.
-- Verifikasi session menggunakan Supabase server SDK; jangan percaya `user_id` dari request body.
-- Tamu hanya dapat membaca status unggahan sendiri dan media acara yang sudah disetujui.
+- Browser hanya dipercaya sebagai input, bukan sebagai otoritas jumlah kuota, ukuran file, atau keberhasilan Drive. Token cookie adalah bukti kepemilikan sesi anonim, bukan identitas orang/perangkat fisik.
+- Resolve sesi tamu di server dari token cookie yang valid dan event yang cocok; jangan percaya `guest_id` dari request body. Session admin diverifikasi dengan Supabase server SDK.
+- Tamu hanya dapat membaca status unggahan milik sesi sendiri. Akses media bersama mengikuti kebijakan album terpisah; cookie anonim tidak menjadikan album privat khusus peserta acara.
 - Pengunjung tidak dapat memilih Drive folder ID, object key, atau event ID di luar haknya.
 - Semua tabel sensitif menggunakan RLS. Backend privileged tetap memeriksa otorisasi karena service role dapat melewati RLS.
 - Koneksi admin wajib memverifikasi membership acara dan tingkat autentikasi MFA pada setiap aksi sensitif.
@@ -65,7 +66,8 @@ Seluruh ID internal memakai UUID; waktu memakai `timestamptz`. Slug dan public e
 | --- | --- |
 | `events` | `id`, `slug unique`, `public_id unique`, judul, zona waktu, jadwal, venue, `upload_opens_at`, `upload_closes_at`, `upload_enabled`, `max_guest_photos default 7`, `max_event_bytes`, `visibility`, `retention_at` |
 | `event_admins` | `event_id`, `auth_user_id`, `role`, unique pasangan |
-| `guests` | `id`, `event_id`, `auth_user_id nullable`, nama tampilan opsional, `invitation_token_digest unique`, `claimed_at`, `disabled_at` |
+| `guests` | `id`, `event_id`, `created_at`, `disabled_at`; record anonim per browser/event, tanpa Gmail, token undangan personal, atau ID hardware |
+| `guest_sessions` | `id`, `event_id`, `guest_id`, `token_digest unique`, `created_at`, `expires_at`, `revoked_at`; satu guest dapat mempertahankan kuota saat token dirotasi |
 | `guest_quotas` | `event_id`, `guest_id`, `used_slots`, `reserved_slots`, unique pasangan, check nilai tidak negatif dan total ≤ 7 |
 | `uploads` | `id`, `event_id`, `guest_id`, `source`, `status`, `quota_state`, `object_key`, ukuran input/output, MIME hasil, dimensi, `drive_file_id nullable`, `reservation_expires_at`, `error_code`, timestamps |
 | `idempotency_requests` | `event_id`, `guest_id`, `key`, digest payload, referensi upload/batch, unique ketiganya |
@@ -78,26 +80,27 @@ Seluruh ID internal memakai UUID; waktu memakai `timestamptz`. Slug dan public e
 
 Constraint tambahan:
 
-- `guests(event_id, auth_user_id)` unique untuk nilai non-null.
+- Foreign key komposit pada `guest_sessions(event_id, guest_id)` harus menunjuk guest pada event yang sama. Token sesi unik tidak boleh mengakses event lain. `guest_id` yang dikirim client bukan credential.
 - Foreign key komposit mengikat upload dan kuota ke guest di event yang sama; tidak hanya foreign key `guest_id` tanpa pemeriksaan event.
 - `uploads.drive_file_id` unique jika terisi. Index status pekerjaan dan `run_after`; index upload pada event, guest, dan waktu.
 - `quota_state` bernilai `reserved`, `committed`, atau `released`. Status publikasi tidak boleh sendirian menentukan hitungan kuota.
 - Check kuota 7 untuk MVP tetap. Perubahan batas memerlukan migrasi dan perubahan PRD, bukan hanya perubahan variabel client.
 - Kuota total byte acara memiliki ledger reservasi sendiri dan lock pada baris kapasitas acara, termasuk alokasi normalisasi dan thumbnail. Batas foto tidak menggantikan batas byte.
 
-Token undangan acak berentropi tinggi diterbitkan per orang. Simpan hanya digest menggunakan fasilitas hash standar dari library yang mapan; tidak merancang algoritme kriptografi sendiri. Kode pendek tebakan manusia tidak dipakai sebagai bearer token. Jika ada kode bantuan, penerbitan dan penukarannya tetap dibatasi dan diaudit.
+Token sesi anonim dibuat menggunakan generator acak kriptografis dan fasilitas hash standar dari library/platform yang mapan. Simpan digest di database, bukan token mentah. Tidak merancang algoritme kriptografi sendiri. Token adalah bearer credential untuk sesi tamu, bukan pengenal hardware.
 
-## 5. Identitas tamu dan klaim undangan
+## 5. Sesi tamu anonim tanpa login
 
-1. QR umum membuka acara, bukan membawa undangan personal atau membuat guest otomatis.
-2. Tamu masuk melalui OTP email. Batasi pengiriman OTP per akun, IP, dan acara; gunakan respons yang tidak membocorkan status keanggotaan email.
-3. Server menukar token undangan melalui POST dan mengikat guest ke `auth.uid()` dalam transaksi. Token yang sudah diklaim akun lain tidak bisa diklaim ulang.
-4. Satu akun hanya memiliki satu guest pada acara tersebut. Undangan keluarga harus dipecah menjadi kode per individu bila batasnya per orang.
-5. Session menggunakan cookie aman sesuai server SDK. State mutasi juga memeriksa Origin/CSRF dan tidak dilakukan melalui GET.
-6. Token dalam personal invitation URL dibaca sekali, ditukar, lalu dibersihkan dari address bar. Terapkan `Referrer-Policy: no-referrer`, tanpa analytics pihak ketiga di rute penukaran.
-7. Pemulihan akun dilakukan melalui OTP dan bantuan admin. Memindahkan akun guest tidak mereset `guest_id` atau kuotanya.
+1. QR membuka acara. Sebelum operasi kuota/upload, client memanggil `POST /api/events/{slug}/session` sekali dan menunggu hasilnya. Tidak meminta email, login Google, OTP, atau kode personal.
+2. Jika cookie masih valid, server memakai `guest_id` yang sama. Browser baru memperoleh guest anonim, kuota awal, dan token sesi acak dalam cookie event-scoped. Reservasi ulang dan pergantian halaman tidak membuat identitas baru.
+3. Produksi memakai cookie bernama `__Host-wcm-{publicEventId}` dengan `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, tanpa `Domain`. Event pada sesi tetap diperiksa server. Development HTTP lokal memakai konfigurasi cookie development yang jelas terpisah dari produksi.
+4. Cookie hanya berisi token acak, tidak berisi hitungan kuota, email, foto, atau ID perangkat. Token tidak ditaruh di localStorage, query URL, atau QR. Perubahan state memakai POST dengan pemeriksaan Origin/CSRF; GET tidak menerbitkan sesi baru.
+5. Masa berlaku mencakup periode upload dan pemulihan yang disetujui. Rotasi/refresh token yang masih dapat divalidasi mempertahankan `guest_id` dan kuota; tidak mereset hitungan. Jika cookie hilang, tidak ada akun untuk memulihkan identitas lama.
+6. Dua tab yang berbagi cookie memakai kuota yang sama. Browser/profil lain, incognito, atau penghapusan cookie dapat memperoleh guest baru pada perangkat yang sama. Ini keterbatasan yang disetujui, bukan pembatasan mutlak per perangkat atau manusia.
+7. Batasi penerbitan sesi dan upload dengan rate limit yang mempertimbangkan ratusan tamu di satu IP Wi-Fi venue. Gunakan batas byte total acara, moderasi, dan penutupan upload sebagai pengaman kapasitas. IP bukan identitas dan tidak boleh menjadi satu-satunya pembatas.
+8. Jangan gunakan fingerprinting, IMEI, MAC address, atau penggabungan atribut browser untuk memulihkan cookie yang dihapus. Tampilkan pemberitahuan cookie fungsional dan retensi yang sesuai.
 
-Tamu yang hanya ingin mengunduh twibbon tidak perlu melewati alur ini.
+Mengunduh twibbon lokal tidak memerlukan sesi tamu. Login dan MFA tetap wajib untuk admin; hanya penyelenggara yang menghubungkan akun Google Drive melalui OAuth.
 
 ## 6. Reservasi dan upload yang konsisten
 
@@ -107,7 +110,7 @@ Tamu yang hanya ingin mengunduh twibbon tidak perlu melewati alur ini.
 
 Dalam satu transaksi:
 
-1. Validasi membership, periode acara, consent, jumlah dan ukuran yang diumumkan.
+1. Resolve sesi cookie anonim di server; validasi event, status guest, periode acara, consent, jumlah dan ukuran yang diumumkan.
 2. Cari idempotency key dalam scope tamu/acara. Payload berbeda dengan key sama menghasilkan konflik; payload sama mengembalikan reservasi sebelumnya.
 3. Lock baris kapasitas acara, lalu baris kuota tamu dengan urutan lock konsisten di seluruh jalur mutasi.
 4. Pastikan `used_slots + reserved_slots + requested_count <= 7` dan anggaran byte belum terlampaui.
@@ -162,7 +165,7 @@ Scope `drive.file` tidak memberi aplikasi akses otomatis ke foto yang ditambahka
 ### Publikasi dan retry
 
 - Worker hanya memublikasikan foto yang disetujui ke `album_folder_id` tersimpan di server.
-- Tulis `appProperties` seperti `eventId` dan `uploadId` saat create file. Nama file acak tidak menyertakan email atau token undangan.
+- Tulis `appProperties` seperti `eventId` dan `uploadId` saat create file. Nama file acak tidak menyertakan email atau token sesi.
 - Gunakan resumable upload bila sesuai; jangan mengirim session URI Drive ke tamu.
 - Pada timeout setelah create, cari hasil memakai `appProperties` sebelum create ulang. Drive tidak menyediakan jaminan exactly-once lintas transaksi database.
 - Claim job dengan lease, retry exponential backoff + jitter, hormati `Retry-After`, dan lakukan rekonsiliasi berkala terhadap kemungkinan file ganda. Simpan satu canonical file dan hapus duplikat hanya setelah verifikasi.
@@ -173,22 +176,24 @@ Folder album tidak berisi staging. Membuat subfolder “pending” di bawah albu
 
 ### Menampilkan album
 
-Jangan memakai hotlink thumbnail Drive sebagai backend galeri. Thumbnail tersanitasi disimpan di storage privat, lalu URL bertanda tangan berumur pendek diterbitkan setelah otorisasi tamu. Signed URL bersifat bearer dan bisa diteruskan selama masa berlakunya; ini bukan perlindungan terhadap screenshot atau download.
+Jangan memakai hotlink thumbnail Drive sebagai backend galeri. Thumbnail tersanitasi disimpan di storage privat. URL bertanda tangan berumur pendek hanya diterbitkan sesuai kebijakan album yang diaktifkan admin; sebelum kebijakan disetujui, akses bersama tetap ditutup. Mode siapa pun dengan tautan bukan galeri privat khusus peserta, dan cookie anonim tidak membuktikan kehadiran. Signed URL bersifat bearer dan bisa diteruskan selama masa berlakunya; ini bukan perlindungan terhadap screenshot atau download.
 
 Galeri MVP menampilkan thumbnail dengan tautan “Buka di Google Drive” bila izin folder mengizinkan. Download full-resolution berlangsung dari Drive, bukan proxy 3 MiB melalui serverless. Dashboard harus menyatakan jika galeri aplikasi aktif tetapi folder Drive belum dibagikan.
 
 ## 9. Kontrak API awal
 
+Tabel berikut adalah target keseluruhan. Rute sesi, kuota, reservasi metadata, status sendiri, dan cancel sudah tersedia; refresh sesi juga tersedia. Reservasi saat ini **tidak** menerbitkan signed upload dan tidak menerima file. Capability menyatakan transfer media/Drive belum aktif. Detail kontrak aktif ada di [fondasi backend](BACKEND-FOUNDATION.md).
+
 | Method dan rute | Fungsi / penjagaan |
 | --- | --- |
 | `GET /api/events/{slug}` | Konfigurasi publik tanpa token, kontak privat, atau daftar tamu |
-| `POST /api/events/{slug}/claim` | Ikat kode ke user, rate limit, transaksi |
+| `POST /api/events/{slug}/session` | Pakai sesi cookie yang valid atau terbitkan guest anonim; rate limit dan Origin/CSRF check; tanpa login |
 | `GET /api/events/{slug}/me/quota` | Kuota server untuk guest sendiri, no-store |
 | `POST /api/events/{slug}/uploads/reserve` | Reservasi batch atomik dan signed upload |
 | `POST /api/uploads/{id}/finalize` | Verifikasi kepemilikan, antrekan pemeriksaan idempoten |
 | `POST /api/uploads/{id}/cancel` | Batalkan hanya state yang masih dapat dibatalkan, lewat transaksi |
 | `GET /api/uploads/{id}` | Status milik sendiri atau admin |
-| `GET /api/events/{slug}/album` | Cursor pagination, media approved, otorisasi acara |
+| `GET /api/events/{slug}/album` | Cursor pagination, media approved, kebijakan akses album; cookie anonim bukan bukti peserta |
 | `GET /api/events/{slug}/twibbons` | Template aktif dan asset version |
 | `POST /api/admin/events/{id}/uploads/{uploadId}/moderate` | Admin MFA, approve/reject dan audit |
 | `POST /api/admin/events/{id}/qr` | Generate QR dari domain terkonfigurasi, bukan arbitrary redirect |
@@ -196,7 +201,7 @@ Galeri MVP menampilkan thumbnail dengan tautan “Buka di Google Drive” bila i
 | `GET /api/admin/drive/callback` | Validasi OAuth, simpan koneksi |
 | `POST /api/admin/events/{id}/drive/disconnect` | Putus koneksi, hentikan publikasi, audit |
 
-Error memakai bentuk konsisten `{ code, message, requestId, retryable }`, tanpa stack trace atau detail rahasia. Gunakan 401 untuk belum login, 403 akses ditolak, 409 konflik kuota/idempotensi, 413 ukuran, 415 format, 422 input, 429 rate limit, dan 503 gangguan layanan.
+Error memakai bentuk konsisten `{ code, message, requestId, retryable }`, tanpa stack trace atau detail rahasia. Gunakan 401 untuk sesi tamu/admin yang tidak valid (bukan mengarahkan tamu ke login), 403 akses ditolak, 409 konflik kuota/idempotensi, 413 ukuran, 415 format, 422 input, 429 rate limit, dan 503 gangguan layanan.
 
 ## 10. Storage, kapasitas, dan retensi
 
@@ -216,6 +221,6 @@ Masa retensi ini adalah usulan, perlu persetujuan pemilik dan peninjauan kewajib
 
 ## 11. Keamanan operasional
 
-TLS, CSP yang diuji terhadap canvas dan media, HSTS setelah domain stabil, validasi redirect, pembatasan OTP dan upload, secret rotation, serta log tanpa token/isi foto. Query dan object key tidak boleh digunakan sebagai otorisasi.
+TLS, CSP yang diuji terhadap canvas dan media, HSTS setelah domain stabil, validasi redirect, pembatasan penerbitan sesi anonim dan upload, secret rotation, serta log tanpa token/isi foto. Query dan object key tidak boleh digunakan sebagai otorisasi.
 
 Backup database, storage staging, dan Drive adalah tiga hal berbeda. Backup database tidak otomatis mencadangkan foto; sinkronisasi Drive juga bukan backup independen. Restore harus diuji dengan objek media nyata di lingkungan staging. Detail deployment dan skenario uji ada di [rencana implementasi](IMPLEMENTATION.md).

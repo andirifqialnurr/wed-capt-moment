@@ -120,5 +120,5 @@ QR bersifat publik dan dapat difoto ulang. Tidak memuat token undangan personal,
 2. Scan dari kamera iOS dan Android menuju deployment HTTPS yang aktif.
 3. Pastikan kedua QR membuka fungsi berbeda pada event yang sama.
 4. Uji hasil cetak ukuran sebenarnya, pantulan cahaya, jarak meja, dan layar TV venue.
-5. Uji halaman setelah QR dibuka tanpa login, setelah login, acara tutup, dan URL acara tidak ditemukan.
+5. Uji QR tanpa login tamu: cookie baru/tersedia/dihapus, dua QR pada browser yang sama, browser lain, acara tutup, dan URL acara tidak ditemukan. Dua fungsi harus berbagi kuota bila sesi browser sama.
 6. Jangan mengganti domain/path yang sudah dicetak tanpa menjaga redirect lama.

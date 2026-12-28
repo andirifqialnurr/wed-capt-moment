@@ -8,6 +8,8 @@ export type DemoPhoto = {
   height: number;
 };
 
+type StoredPhoto = Omit<DemoPhoto, "blob"> & { blob: Blob | ArrayBuffer; blobType?: string };
+
 const DB_NAME = "ivory-garden-demo-v1";
 const STORE = "photos";
 export const PHOTO_LIMIT = 7;
@@ -28,12 +30,21 @@ export async function getDemoPhotos(): Promise<DemoPhoto[]> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readonly");
     const request = tx.objectStore(STORE).getAll();
-    tx.oncomplete = () => { db.close(); resolve((request.result as DemoPhoto[]).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); };
+    tx.oncomplete = () => {
+      db.close();
+      const photos = (request.result as StoredPhoto[]).map(({ blob, blobType, ...photo }) => ({
+        ...photo, blob: blob instanceof Blob ? blob : new Blob([blob], { type: blobType || "image/jpeg" }),
+      }));
+      resolve(photos.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    };
     tx.onerror = () => { db.close(); reject(new Error("Album lokal gagal dibaca. Coba kembali.")); };
   });
 }
 
 export async function saveDemoPhotos(photos: DemoPhoto[]) {
+  const stored = await Promise.all(photos.map(async photo => ({
+    ...photo, blob: await photo.blob.arrayBuffer(), blobType: photo.blob.type,
+  })));
   const db = await database();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -42,8 +53,8 @@ export async function saveDemoPhotos(photos: DemoPhoto[]) {
     const count = store.count();
     // Keep count and writes in one transaction so two tabs cannot claim the same slots.
     count.onsuccess = () => {
-      if (count.result + photos.length > PHOTO_LIMIT) { full = true; tx.abort(); return; }
-      photos.forEach((photo) => store.add(photo));
+      if (count.result + stored.length > PHOTO_LIMIT) { full = true; tx.abort(); return; }
+      stored.forEach((photo) => store.add(photo));
     };
     tx.oncomplete = () => { db.close(); window.dispatchEvent(new Event("demo-album-change")); resolve(); };
     tx.onabort = () => { db.close(); reject(new Error(full ? "Kuota demo 7 foto sudah terpakai atau tidak cukup untuk pilihan ini." : "Foto belum tersimpan. Penyimpanan browser mungkin penuh.")); };

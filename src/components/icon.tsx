@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-type Name = "camera" | "flower" | "arrow" | "music" | "pause" | "close" | "download" | "plus" | "check" | "calendar" | "pin" | "image" | "menu" | "chevron" | "reset";
+type Name = "camera" | "flower" | "arrow" | "music" | "pause" | "close" | "download" | "plus" | "check" | "calendar" | "pin" | "image" | "menu" | "chevron" | "reset" | "print" | "expand";
 const paths: Record<Name, React.ReactNode> = {
   camera: <><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/></>,
   flower: <><path d="M12 9C3-2 0 12 9 12c-11 9 3 12 3 3 9 11 12-3 3-3C26 3 12 0 12 9Z"/><circle cx="12" cy="12" r="2"/></>,
@@ -17,6 +17,8 @@ const paths: Record<Name, React.ReactNode> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16"/>,
   chevron: <path d="m8 4 8 8-8 8"/>,
   reset: <><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></>,
+  print: <><path d="M7 8V3h10v5M7 17H4V8h16v9h-3"/><path d="M7 13h10v8H7zM17 11h.01"/></>,
+  expand: <><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></>,
 };
 
 export function Icon({ name, size = 20, style }: { name: Name; size?: number; style?: CSSProperties }) {
