@@ -49,6 +49,16 @@ Login tamu tidak diperlukan menurut keputusan pemilik. Target produksi memakai c
 
 Nama, tanggal, venue, serta foto pada undangan ditandai sebagai contoh. Foto Pexels berlisensi bukan public domain; lihat `/kredit` dan [catatan aset](docs/DEMO-STATUS.md#aset-dan-hak-penggunaan) untuk batas verifikasinya.
 
+## Lingkungan lokal Docker
+
+```bash
+bun run local:up
+bun run build
+bun run local:app
+```
+
+Panel pengelola lokal: **http://127.0.0.1:3020/admin**. Supabase Auth/MFA, PostgreSQL, dan bucket privat berjalan di Docker, bukan akun cloud. Panduan akun development, keamanan credential, verifikasi dan stop tanpa menghapus volume: [LOCAL-STACK.md](docs/LOCAL-STACK.md). UI foto masih demo browser; storage tersedia belum berarti pipeline upload tamu aktif.
+
 ## Fondasi backend
 
 API backend menyediakan sesi cookie HttpOnly, kuota gabungan tujuh foto/twibbon, reservasi metadata idempoten, pembatalan/expiry, RLS, dan rate limit database. Belum menerima file atau mengirim foto ke Drive. Tanpa konfigurasi database, API mengembalikan 503; UI demo tetap berfungsi lokal.

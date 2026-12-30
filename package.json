@@ -20,6 +20,10 @@
     "db:migrate": "bun --conditions=react-server scripts/database.ts migrate",
     "db:seed": "bun --conditions=react-server scripts/database.ts seed",
     "db:cleanup": "bun --conditions=react-server scripts/database.ts cleanup",
+    "local:up": "bun --conditions=react-server scripts/local.ts up",
+    "local:app": "bun --conditions=react-server scripts/local.ts app",
+    "local:verify": "bun --conditions=react-server scripts/verify-local.ts",
+    "local:stop": "bun --conditions=react-server scripts/local.ts stop",
     "backend:sandbox": "bun --conditions=react-server scripts/backend-sandbox.ts",
     "drive:check": "bun scripts/check-google-drive.ts",
     "admin:grant": "bun --conditions=react-server scripts/admin.ts grant",
@@ -61,8 +65,10 @@
     "eslint-config-next": "^16.1.1",
     "jose": "^6.3.1",
     "jsqr": "^1.4.0",
+    "otpauth": "^9.6.0",
     "pdf-lib": "^1.17.1",
     "sharp": "^0.35.6",
+    "supabase": "3.8.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }
