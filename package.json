@@ -22,6 +22,7 @@
     "db:cleanup": "bun --conditions=react-server scripts/database.ts cleanup",
     "local:up": "bun --conditions=react-server scripts/local.ts up",
     "local:app": "bun --conditions=react-server scripts/local.ts app",
+    "local:verify:media": "bun --conditions=react-server scripts/verify-storage-local.ts",
     "local:verify": "bun --conditions=react-server scripts/verify-local.ts",
     "local:stop": "bun --conditions=react-server scripts/local.ts stop",
     "backend:sandbox": "bun --conditions=react-server scripts/backend-sandbox.ts",
