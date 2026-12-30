@@ -31,7 +31,7 @@ export async function readJson(request: Request, empty = false) {
     }
   } finally { reader.releaseLock(); }
   if (!size && empty) return {};
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") throw new BackendError(415, "JSON_REQUIRED", "Endpoint ini hanya menerima metadata JSON, bukan file foto.");
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") throw new BackendError(415, "JSON_REQUIRED", "Endpoint ini hanya menerima JSON.");
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }

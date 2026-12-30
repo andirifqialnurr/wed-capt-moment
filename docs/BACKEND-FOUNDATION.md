@@ -4,13 +4,13 @@
 
 Sudah diimplementasikan: schema PostgreSQL melalui Drizzle, migrasi, sesi anonim HttpOnly, kuota server gabungan tujuh foto/twibbon, reservasi metadata idempoten, pembatalan, expiry/cleanup, batas kapasitas acara, dan pembatasan permintaan berbasis database.
 
-**Belum diimplementasikan:** transfer binary, signed upload Storage, decoder/normalisasi server, worker, login/MFA admin, moderasi, Google Drive, galeri lintas browser, dan deployment publik. UI yang ada sengaja masih memakai IndexedDB dan label demo. Mengisi konfigurasi database tidak diam-diam mengubah tombol Simpan ke demo menjadi upload server.
+**Belum diimplementasikan:** transfer binary, signed upload Storage, decoder/normalisasi server, worker, moderasi, publikasi Google Drive, galeri lintas browser, dan deployment publik. Kode login/MFA admin serta credential Drive ditambahkan di [C2](ADMIN-DRIVE.md), tetapi layanan akun nyata belum dikonfigurasi. UI yang ada sengaja masih memakai IndexedDB dan label demo. Mengisi konfigurasi database tidak diam-diam mengubah tombol Simpan ke demo menjadi upload server.
 
 API reservasi menghasilkan record metadata, bukan bukti file diterima. Respons menyatakan `mediaUploadAvailable: false` dan `driveConnected: false`. Tidak ada endpoint finalize/commit publik. Fungsi `commitValidatedUpload` hanya merupakan transisi internal untuk worker tepercaya pada tahap berikutnya; caller wajib sudah memeriksa file dan menyimpan hasil privat. Pengujian transisi tersebut memakai metadata fixture, bukan mengklaim foto telah dinormalisasi atau disimpan di Drive.
 
 ## Struktur dan model
 
-- `src/server/db/schema.ts`: delapan tabel dalam schema privat `wcm`.
+- `src/server/db/schema.ts`: delapan tabel awal C1 dalam schema privat `wcm`; C2 menambah empat tabel admin/Drive, total dua belas dengan RLS paksa.
 - `db/migrations/0000_foundation.sql`: tabel, constraint, indeks, RLS.
 - `db/migrations/0001_backend_access.sql`: RLS paksa dan policy khusus role backend.
 - `src/server/foundation.ts`: sesi, reservasi, ledger, dan transisi internal.
@@ -139,11 +139,11 @@ Rate limit tersimpan di PostgreSQL, bukan memori proses: 600 request sesi per me
 
 ## Bukti pengujian
 
-`bun run test:backend` membuat production build dan menjalankan **46 integration test** pada PostgreSQL asli sementara, akun runtime non-owner/non-BYPASSRLS, dua connection pool, dan proses Next.js HTTP yang terpisah. Tidak memakai database atau credential pengguna.
+`bun run test:backend` membuat production build dan menjalankan **74 integration test** (46 C1 ditambah 28 admin C2) pada PostgreSQL asli sementara, akun runtime non-owner/non-BYPASSRLS, dua connection pool, dan proses Next.js HTTP yang terpisah. Tidak memakai database atau credential pengguna.
 
 Yang diperiksa:
 
-- Migrasi diulang, seed tidak menimpa konfigurasi, delapan tabel memaksa RLS.
+- Migrasi diulang, seed tidak menimpa konfigurasi, dua belas tabel memaksa RLS.
 - Role tak tepercaya tetap tidak membaca/menulis meskipun diberi grant tabel secara sengaja di fixture.
 - Runtime privileged ditolak; sesi token hanya disimpan sebagai digest.
 - Reuse, rotasi, expiry, revoked, disabled guest, token lintas event, serta cookie hilang.
@@ -157,10 +157,14 @@ Yang diperiksa:
 
 Typecheck, lint, unit test, build, integration, dan dependency audit dijalankan dengan Bun. Override esbuild 0.28.2 menghilangkan dependency dev transitive yang terkena advisory; generator Drizzle dan suite diuji ulang. Tidak mengklaim sertifikasi keamanan, load test, TLS remote, atau koneksi Drive.
 
+## Uji OAuth terpisah dari fondasi
+
+Alat lokal `bun run drive:check` sekarang dapat dipakai untuk menguji persetujuan Google dan membaca metadata kuota tanpa database, token persisten, atau operasi file. Listener alat lokal terpisah dari Next.js; callback aplikasi C2 memakai path yang sama tetapi wajib sesi admin, MFA, membership, state dan PKCE. Keduanya tidak dijalankan pada port yang sama secara bersamaan. API fondasi tetap mengembalikan `driveConnected: false`. Lihat [panduan uji Google Drive](GOOGLE-DRIVE-CHECK.md).
+
 ## Langkah berikutnya
 
 1. Siapkan project PostgreSQL/Supabase, akun migrasi/runtime, origin HTTPS staging, serta jendela/kapasitas/retensi yang disetujui. Jangan menaruh credential di chat.
 2. Implementasikan private staging, signed upload terbatas, validasi/normalisasi worker, pemeriksaan keberadaan output, outbox dan cleanup binary.
 3. Integrasikan client sesi/reservasi/transfer/status dengan koordinasi bootstrap antartab dan penanganan rotasi/jaringan; baru ganti label/demo storage dengan alur server nyata.
-4. Tambahkan autentikasi/MFA admin dan moderasi, kemudian OAuth serta publikasi Google Drive.
+4. Konfigurasikan Auth/MFA admin dan Secret Manager C2 pada akun nyata; tambahkan moderasi dan publikasi Google Drive.
 5. Sebelum rilis, review privasi/consent/hak aset, edge rate limit, retensi, backup/restore, akses album, perangkat fisik, dan domain/QR final.

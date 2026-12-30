@@ -1,6 +1,6 @@
 # Implementasi, pengujian, dan deployment
 
-Status: dokumen rencana. Demo lokal pada tahap B sudah dibuat dan diuji, kecuali deployment publik. Status aktual dan batas penyerahan ada di [laporan demo](DEMO-STATUS.md). Fondasi backend C1 sudah tersedia dan diuji; tahap C secara keseluruhan serta D–E belum selesai. Lihat [fondasi backend](BACKEND-FOUNDATION.md) untuk API yang aktif dan konfigurasi.
+Status: dokumen rencana. Demo lokal pada tahap B sudah dibuat dan diuji, kecuali deployment publik. Status aktual dan batas penyerahan ada di [laporan demo](DEMO-STATUS.md). Fondasi backend C1 serta kode admin/MFA dan credential Drive C2 sudah tersedia dan diuji dengan provider fixture; aktivasi cloud nyata masih menunggu konfigurasi. Tahap C secara keseluruhan serta D–E belum selesai. Lihat [fondasi backend](BACKEND-FOUNDATION.md) untuk API yang aktif dan konfigurasi.
 
 ## 1. Tahapan pekerjaan
 
@@ -26,7 +26,9 @@ Hasil: contoh website yang bisa dibuka dan hasil twibbon yang benar-benar bisa d
 
 **C1 selesai:** schema/migrasi PostgreSQL, RLS, akun runtime non-owner, sesi cookie anonim, kuota gabungan, reservasi idempoten, cancel/expiry/cleanup, serta integration test database dan HTTP. UI tetap demo lokal; binary belum diterima. PostgreSQL/Supabase persisten dan origin staging belum dikonfigurasi karena credential/domain belum tersedia.
 
-**C2 berikutnya:** private staging, transfer file dan worker validasi/normalisasi, lalu integrasi client. Ringkasan target tahap C tetap:
+**C2 kode tersedia:** panel admin, Supabase Auth/TOTP, membership acara, OAuth offline yang terikat sesi, Secret Manager, pemutusan koneksi dan cleanup credential. Provider nyata belum dikonfigurasi; [panduan C2](ADMIN-DRIVE.md) membedakan tes fixture dari aktivasi cloud.
+
+**C3 berikutnya:** private staging, transfer file dan worker validasi/normalisasi, lalu integrasi client. Urutan admin didahulukan setelah uji koneksi Google oleh pemilik; media tidak dinyatakan aktif hanya karena credential tersedia. Ringkasan target tahap C tetap:
 
 Migrasi database, RLS, role dan login admin dengan MFA, sesi tamu anonim melalui cookie HttpOnly tanpa login tamu, kuota transaksional per browser/acara, storage privat, worker normalisasi, retry, cleanup, dan daftar status tamu. Tidak ada alur OTP email atau klaim undangan personal untuk pengunggah.
 
@@ -34,7 +36,7 @@ Hasil: foto diterima secara persisten dan kuota diuji terhadap concurrency, belu
 
 ### Tahap D: Drive, moderasi, dan galeri
 
-OAuth penyelenggara, pembuatan folder, moderasi, jobs publikasi, rekonsiliasi, status Drive, dashboard gangguan, thumbnail privat, dan kebijakan akses folder. Uji OAuth terputus, Drive penuh, dan timeout ambigu.
+Dasar OAuth/credential penyelenggara tersedia di C2. Tahap D melanjutkan pembuatan folder, moderasi, jobs publikasi, rekonsiliasi, status Drive, dashboard gangguan, thumbnail privat, dan kebijakan akses folder. Uji OAuth terputus, Drive penuh, dan timeout ambigu.
 
 Hasil: alur dari pemindaian QR sampai foto benar-benar tersimpan di Drive.
 
@@ -104,15 +106,15 @@ Contoh nama konfigurasi, bukan nilai rahasia:
 | Variabel / fasilitas | Lokasi | Fungsi |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Web | Origin publik yang sudah divalidasi |
-| `NEXT_PUBLIC_SUPABASE_URL` | Web | Endpoint layanan |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Web | Public key, aman hanya dengan RLS/policy yang benar |
+| `SUPABASE_URL` | Server C2 | Endpoint Auth; client UI hanya memanggil API same-origin |
+| `SUPABASE_PUBLISHABLE_KEY` | Server C2 | Publishable key baru; tidak memakai service-role untuk login |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server / worker | Akses privileged, tidak diekspos client |
 | `DATABASE_URL` | Server / worker | Koneksi pooler runtime yang sesuai |
 | `DATABASE_MIGRATION_URL` | CI migrasi | Koneksi khusus migrasi, hak dibatasi |
 | `GOOGLE_CLIENT_ID` | Server | Identitas aplikasi OAuth |
 | `GOOGLE_CLIENT_SECRET` | Secret server | Secret OAuth |
 | `GOOGLE_REDIRECT_URI` | Server | Callback allowlist per environment |
-| `GOOGLE_TOKEN_SECRET_REF` | Secret manager | Lokasi token terenkripsi; per koneksi dapat punya referensi sendiri |
+| `GOOGLE_SECRET_MANAGER_PROJECT_ID` | Server C2 | Project secret store; referensi per koneksi disimpan di database |
 | `UPSTASH_REDIS_REST_URL/TOKEN` | Server | Rate limit |
 | Provider login admin | Dashboard Auth / secret | Konfigurasi login pengelola dan MFA; email/SMTP hanya jika metode admin yang dipilih memerlukannya, bukan untuk tamu |
 | Worker service account | Cloud IAM | Akses minimum menjalankan worker dan membaca secret |

@@ -2,7 +2,7 @@
 
 ## Cakupan yang diserahkan
 
-**Demo lokal fungsional, bukan MVP produksi.** Implementasi Next.js/React sudah dapat dibuild dan dijalankan. Foto disimpan di IndexedDB browser, bukan database server atau Google Drive. Tidak ada login admin, publikasi foto bersama lintas perangkat, atau deployment publik yang diklaim selesai. Fondasi API database/sesi anonim dan reservasi kuota server sudah tersedia, tetapi UI belum menggunakannya dan transfer file belum aktif.
+**Demo lokal fungsional, bukan MVP produksi.** Implementasi Next.js/React sudah dapat dibuild dan dijalankan. Foto disimpan di IndexedDB browser, bukan database server atau Google Drive. Kode login/MFA admin dan penyimpanan credential Drive C2 tersedia, tetapi akun/layanan nyata belum dikonfigurasi. Publikasi foto bersama lintas perangkat dan deployment publik belum selesai. Fondasi API database/sesi anonim dan reservasi kuota server sudah tersedia, tetapi UI belum menggunakannya dan transfer file belum aktif.
 
 Tema mengikuti Ivory Botanical dengan ENERGY 3 / RHYTHM 3 / MOTION 2. Ornamen dan musik dibuat orisinal. Data pasangan, tanggal, venue, dan foto ditandai sebagai demo.
 
@@ -42,16 +42,34 @@ Schema PostgreSQL/Drizzle dan delapan tabel privat dengan RLS sudah tersedia, be
 
 Pengujian menggunakan PostgreSQL asli sementara dan proses Next.js terpisah. **46 integration test lulus**, termasuk dua pool/klien HTTP yang berebut slot terakhir, isolasi pemilik/event, constraint, cookie/Origin, dan kuota setelah restart proses web. Sandbox opsional tersedia pada port 3020 tanpa menghentikan dev server 3000. Lihat [panduan fondasi backend](BACKEND-FOUNDATION.md).
 
-Tahap ini tidak menghubungkan UI demo ke server, menerima file foto, atau menyambungkan Drive. PostgreSQL/Supabase persisten, staging media, worker, admin, moderasi, serta deployment masih perlu disiapkan.
+Tahap ini tidak menghubungkan UI demo ke server, menerima file foto, atau menyambungkan Drive. PostgreSQL/Supabase persisten, staging media, worker, konfigurasi layanan admin nyata, moderasi, serta deployment masih perlu disiapkan.
+
+## Alat uji OAuth Google Drive lokal
+
+`bun run drive:check` menyediakan listener loopback sekali pakai dan memakai library resmi Google dengan PKCE, state, serta cookie pengikat browser. Pengguna memberi persetujuan langsung di Google, lalu alat menguji audience/scope dan GET metadata kuota. Token hanya dipakai dalam memori; tidak ada file/folder/sharing yang diubah. Callback hanya dilayani alat lokal selama berjalan, bukan route admin produksi.
+
+42 tes konfigurasi/protokol/SDK dengan Google mock dan tiga tes browser fixture lulus. Preflight memakai konfigurasi lokal berhasil menuju login Google; pemilik kemudian mengonfirmasi `DRIVE_CHECK_OK` setelah persetujuan dan pembacaan Drive nyata berhasil. Uji ini tidak mengaktifkan transfer media, penyimpanan token permanen, atau `driveConnected` pada API aplikasi. Lihat [panduan uji Drive](GOOGLE-DRIVE-CHECK.md).
+
+## Admin dan credential Drive C2
+
+Panel `/admin` menyediakan login Supabase server-only, penyiapan/verifikasi TOTP, akses berdasarkan membership acara, OAuth offline dengan state/PKCE terikat sesi, dan credential Google melalui Secret Manager. Database hanya menyimpan referensi. Mutasi memeriksa Origin, MFA dan owner; callback diklaim sekali. Reconnect gagal tidak sengaja menghapus koneksi lama; disconnect menonaktifkan state dan cleanup CLI merekonsiliasi secret nonaktif.
+
+Empat tabel baru menambah total menjadi dua belas RLS paksa. Runtime tidak boleh memberi membership kepada dirinya sendiri atau mengedit audit. Pengujian memakai PostgreSQL/proses Next.js asli, protokol Supabase fixture dan Google/Secret Manager mock. Belum ada akun cloud baru, token permanen nyata, folder/sharing Drive atau upload media yang dibuat. UI tamu tetap lokal. Panduan aktivasi dan batasnya: [admin/Drive](ADMIN-DRIVE.md), [gate serta click-through](ADMIN-DRIVE-GATE.md).
 
 ## Hasil perintah
+
+Total suite terakhir: **348 tes lulus** (29 unit demo, 42 alat Drive lokal, 30 unit admin, 74 integrasi backend, 41 e2e, 90 responsivitas, 3 browser alat Drive, 39 browser admin). Provider Auth/Google/Secret Manager pada suite admin adalah fixture, bukan bukti aktivasi akun produksi.
 
 | Pemeriksaan | Hasil tercatat |
 | --- | --- |
 | `bun run typecheck` | PASS, tidak ada error TypeScript |
 | `bun run lint` | PASS, tidak ada temuan ESLint |
 | `bun run test` | PASS, 29 unit test |
-| `bun run test:backend` | PASS, 46 integration test PostgreSQL dan HTTP Next.js |
+| `bun run test:backend` | PASS, 74 integration test: 46 C1 dan 28 admin C2, PostgreSQL/HTTP asli dengan provider fixture |
+| `bun run test:drive` | PASS, 42 tes alat OAuth lokal dengan provider fixture |
+| `bun run test:drive:browser` | PASS, 3 tes browser dengan halaman Google fixture |
+| `bun run test:admin` | PASS, 30 tes provider/config admin |
+| `bun run test:admin:browser` | PASS, 39 tes UI admin dengan API/Google fixture |
 | `bun run build` | PASS, optimized production build Next.js |
 | `bun run test:e2e` | PASS, 41 test Playwright Chromium |
 | `bun run test:responsive` | PASS, 90 test: masing-masing 30 pada Chromium, Firefox, dan WebKit |

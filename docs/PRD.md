@@ -42,7 +42,7 @@ Admin tetap wajib login dengan akses berbasis peran per acara. Tamu tidak perlu 
 
 ### MVP produksi
 
-Semua kemampuan demo, ditambah sesi tamu anonim melalui cookie, kuota server, upload nyata, validasi gambar, moderasi, sinkronisasi Drive, autentikasi admin, dashboard admin, audit tindakan, dan kebijakan privasi. Kebijakan tanpa login tamu sudah disetujui. Fondasi database/sesi/kuota/reservasi sudah tersedia sebagai API; UI demo belum memakainya, dan transfer media, admin, moderasi, serta Drive belum diimplementasikan. Lihat [cakupan fondasi backend](BACKEND-FOUNDATION.md).
+Semua kemampuan demo, ditambah sesi tamu anonim melalui cookie, kuota server, upload nyata, validasi gambar, moderasi, sinkronisasi Drive, autentikasi admin, dashboard admin, audit tindakan, dan kebijakan privasi. Kebijakan tanpa login tamu sudah disetujui. Fondasi database/sesi/kuota/reservasi sudah tersedia sebagai API; UI demo belum memakainya, dan panel admin/MFA dan credential Drive tersedia sebagai kode C2 yang masih memerlukan konfigurasi layanan nyata. Transfer media, moderasi, dan publikasi album Drive belum diimplementasikan. Lihat [cakupan fondasi backend](BACKEND-FOUNDATION.md) dan [admin/Drive C2](ADMIN-DRIVE.md).
 
 ### Di luar MVP
 

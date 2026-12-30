@@ -1,6 +1,6 @@
 # Arsitektur aplikasi
 
-Status: rancangan arsitektur MVP produksi. Demo Next.js dengan penyimpanan browser sudah tersedia. Fondasi C1 (PostgreSQL, sesi anonim, ledger/reservasi kuota, dan boundary API) sudah diimplementasikan; transfer media, admin, worker, dan Drive masih merupakan rancangan produksi. Implementasi dan perbedaannya dari target lengkap dijelaskan dalam [fondasi backend](BACKEND-FOUNDATION.md). Lihat [status demo](DEMO-STATUS.md). Aturan produk mengikuti [PRD](PRD.md).
+Status: rancangan arsitektur MVP produksi. Demo Next.js dengan penyimpanan browser sudah tersedia. Fondasi C1 (PostgreSQL, sesi anonim, ledger/reservasi kuota, dan boundary API) sudah diimplementasikan; C2 menambahkan kode admin/MFA dan credential Drive melalui Secret Manager, dengan aktivasi cloud yang masih menunggu konfigurasi. Transfer media, worker dan publikasi album Drive masih merupakan rancangan produksi. Implementasi dan perbedaannya dari target lengkap dijelaskan dalam [fondasi backend](BACKEND-FOUNDATION.md). Lihat [status demo](DEMO-STATUS.md). Aturan produk mengikuti [PRD](PRD.md).
 
 ## 1. Pilihan tech stack
 
@@ -152,6 +152,8 @@ Admin dapat menutup upload atau menaikkan kapasitas byte acara, tetapi tidak dia
 
 ## 8. Google Drive
 
+Alat diagnosis OAuth lokal sudah tersedia terpisah dari aplikasi melalui `bun run drive:check`. Alat hanya menguji persetujuan dan metadata kuota, tanpa token persisten atau operasi file. Panel admin, verifikasi MFA/membership, callback aplikasi, dan persistensi referensi credential sudah diimplementasikan pada C2; lihat [panduan admin/Drive](ADMIN-DRIVE.md). Konfigurasi Auth/Secret Manager nyata dan publikasi file di bawah masih merupakan target berikutnya. Lihat juga [panduan uji koneksi lokal](GOOGLE-DRIVE-CHECK.md).
+
 ### Akun dan izin
 
 Gunakan OAuth akun penyelenggara dengan offline access melalui library Google resmi. Usulan scope minimum `drive.file`: aplikasi membuat folder album acara dan mengelola file yang dibuat/dipilih untuk aplikasi. Pemakaian folder lama membutuhkan Google Picker serta validasi akses; folder ID yang diketik tidak otomatis memberi akses melalui scope tersebut.
@@ -197,9 +199,12 @@ Tabel berikut adalah target keseluruhan. Rute sesi, kuota, reservasi metadata, s
 | `GET /api/events/{slug}/twibbons` | Template aktif dan asset version |
 | `POST /api/admin/events/{id}/uploads/{uploadId}/moderate` | Admin MFA, approve/reject dan audit |
 | `POST /api/admin/events/{id}/qr` | Generate QR dari domain terkonfigurasi, bukan arbitrary redirect |
-| `GET /api/admin/drive/connect` | Mulai OAuth hanya admin |
+| `GET /api/admin/session` | Status auth/MFA/acara sendiri, tanpa token JSON |
+| `POST /api/admin/login`, `/logout` | Supabase SDK, cookie HttpOnly, Origin dan rate limit |
+| `POST /api/admin/mfa/enroll`, `/verify` | Penyiapan/verifikasi TOTP akun yang ditugaskan |
+| `POST /api/admin/drive/connect` | Mulai OAuth hanya owner acara dengan MFA |
 | `GET /api/admin/drive/callback` | Validasi OAuth, simpan koneksi |
-| `POST /api/admin/events/{id}/drive/disconnect` | Putus koneksi, hentikan publikasi, audit |
+| `POST /api/admin/drive/disconnect` | Owner/MFA, eventId tervalidasi; putus koneksi dan audit, credential menunggu cleanup |
 
 Error memakai bentuk konsisten `{ code, message, requestId, retryable }`, tanpa stack trace atau detail rahasia. Gunakan 401 untuk sesi tamu/admin yang tidak valid (bukan mengarahkan tamu ke login), 403 akses ditolak, 409 konflik kuota/idempotensi, 413 ukuran, 415 format, 422 input, 429 rate limit, dan 503 gangguan layanan.
 

@@ -117,7 +117,7 @@ afterAll(async () => {
 describe("PostgreSQL transactions and isolation", () => {
   test("migrations are repeatable, all private tables have forced RLS, runtime is least privilege", async () => {
     const rows = await admin.client`SELECT relrowsecurity, relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='wcm' AND c.relkind='r'`;
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(12);
     expect(rows.every(row => row.relrowsecurity && row.relforcerowsecurity)).toBe(true);
     const [role] = await admin.client`SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname='wcm_test_runtime'`;
     expect(Object.values(role)).toEqual([false, false, false, false]);

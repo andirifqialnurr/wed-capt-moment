@@ -8,11 +8,12 @@ Memerlukan **Bun 1.4.4+**. Versi dependency dikunci di `bun.lock`; package manag
 
 ```bash
 bun install
-cp .env.example .env.local
 bun run dev
 ```
 
 Untuk instalasi reproducible/CI, gunakan `bun install --frozen-lockfile`. Skrip dev/build/start dan tooling memakai flag `--bun` agar runtime-nya juga Bun, bukan hanya mengganti nama perintah package manager.
+
+Nama konfigurasi tersedia di `.env.example`. Isi `.env` atau `.env.local` tanpa menimpa credential yang sudah ada; nilai `.env.local` mendapat prioritas. Jangan menyalin file contoh kosong di atas konfigurasi Google yang telah berfungsi.
 
 Buka **http://localhost:3000**. Jika port berubah, sesuaikan `NEXT_PUBLIC_SITE_URL` di `.env.local` dan restart aplikasi agar QR menggunakan alamat yang benar.
 
@@ -38,12 +39,13 @@ bun run start
 - Alamat QR dapat diubah untuk tes LAN pada halaman Perlengkapan; unduhan PNG/SVG mengikuti alamat tersebut.
 - Dua QR PNG/SVG, endpoint unduhan, redirect fungsi terpisah, dan tampilan cetak dasar.
 - Halaman privasi, kredit aset, 404, error boundary, serta fallback penyimpanan browser.
+- Panel `/admin` dengan login Supabase, MFA/TOTP, membership acara, dan penyimpanan credential Drive melalui Secret Manager setelah layanan server dikonfigurasi. Ini tidak mengaktifkan transfer foto.
 
 ## Batas versi ini
 
 **Foto dari UI demo tidak dikirim ke server atau Google Drive.** Foto tersebut hanya ada di browser yang digunakan. Menghapus data situs atau memakai perangkat lain akan menghasilkan album yang berbeda. Kuota lokal dapat direset dan bukan pengamanan produksi.
 
-Login tamu tidak diperlukan menurut keputusan pemilik. Target produksi memakai cookie sesi anonim dengan kuota server per browser/acara, bukan Gmail atau fingerprint perangkat. Cookie hilang, incognito, atau browser lain bisa mendapat kuota baru. Fondasi PostgreSQL, API sesi anonim, dan reservasi kuota server sudah dibuat, tetapi belum dihubungkan ke UI demo. Transfer file, login admin, moderasi, Google Drive, backup media, dan deployment publik belum diimplementasikan. Jangan memakai demo sebagai arsip satu-satunya untuk foto acara.
+Login tamu tidak diperlukan menurut keputusan pemilik. Target produksi memakai cookie sesi anonim dengan kuota server per browser/acara, bukan Gmail atau fingerprint perangkat. Cookie hilang, incognito, atau browser lain bisa mendapat kuota baru. Fondasi PostgreSQL, API sesi anonim, dan reservasi kuota server sudah dibuat, tetapi belum dihubungkan ke UI demo. Kode panel admin/MFA dan credential Drive sudah tersedia, tetapi layanan akun nyata belum dikonfigurasi. Transfer file, moderasi, publikasi album Drive, backup media, dan deployment publik belum diimplementasikan. Jangan memakai demo sebagai arsip satu-satunya untuk foto acara.
 
 Nama, tanggal, venue, serta foto pada undangan ditandai sebagai contoh. Foto Pexels berlisensi bukan public domain; lihat `/kredit` dan [catatan aset](docs/DEMO-STATUS.md#aset-dan-hak-penggunaan) untuk batas verifikasinya.
 
@@ -66,6 +68,26 @@ bun run test:backend
 
 Perintah ini membuild aplikasi dan menguji PostgreSQL asli, termasuk dua klien berebut slot terakhir dan kuota yang bertahan setelah proses web direstart. Tes tidak memakai database pengguna.
 
+## Panel pengelola dan credential Drive
+
+Buka `/admin`. Tanpa konfigurasi database/Auth, halaman menampilkan Login belum tersedia, bukan akun default atau login palsu. Setelah layanan dikonfigurasi, hanya pengelola terdaftar dengan MFA yang dapat mengelola koneksi acara.
+
+[Pengaturan admin dan Secret Manager](docs/ADMIN-DRIVE.md) menjelaskan variabel server, migrasi, penugasan akun dengan `admin:grant`, OAuth offline, pemutusan koneksi, dan `admin:cleanup`. Token Google disimpan di Secret Manager, database hanya menyimpan referensi. Jangan meminta tamu login atau menyalin refresh token ke `.env`.
+
+Status Izin Drive tersimpan tidak berarti foto sudah diunggah. Pipeline media belum tersedia. Lihat [bukti pengujian dan gate panel](docs/ADMIN-DRIVE-GATE.md); provider cloud pada tes masih fixture.
+
+## Uji koneksi Google Drive lokal
+
+Setelah menyiapkan OAuth Client web dan variabel `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, serta `GOOGLE_REDIRECT_URI` di `.env`/`.env.local`:
+
+```bash
+bun run drive:check
+```
+
+Buka tautan sekali pakai yang tercetak di terminal, lalu login langsung di Google dan berikan persetujuan memakai akun Test user. Alat memakai callback lokal yang sudah didaftarkan, sehingga dev server tidak boleh memakai port yang sama saat tes berlangsung. Token hanya di memori; alat hanya membaca metadata kuota Drive, tanpa membuat file/folder atau mengubah sharing. Tidak membutuhkan database atau VPS.
+
+Hasil `DRIVE_CHECK_OK` berarti uji OAuth/Drive berhasil, **bukan** upload atau koneksi produksi sudah aktif. Panduan dan troubleshooting: [uji Google Drive lokal](docs/GOOGLE-DRIVE-CHECK.md). Jangan membagikan secret, token, atau URL callback mentah.
+
 ## Halaman
 
 | Fungsi | Rute |
@@ -76,6 +98,7 @@ Perintah ini membuild aplikasi dan menguji PostgreSQL asli, termasuk dua klien b
 | Album lokal | `/e/alya-raka/album` |
 | Perlengkapan: poster, kartu meja, TV | `/e/alya-raka/kit` |
 | Dua QR / display TV sederhana | `/e/alya-raka/display` |
+| Panel pengelola | `/admin` |
 | Privasi | `/privasi` |
 | Kredit aset | `/kredit` |
 
@@ -113,9 +136,13 @@ bun run lint
 bun run test
 bun run build
 bun run test:backend
+bun run test:drive
+bun run test:admin
 bunx --bun playwright install chromium firefox webkit
 bun run test:e2e
 bun run test:responsive
+bun run test:drive:browser
+bun run test:admin:browser
 bun audit
 ```
 
@@ -145,4 +172,4 @@ Tidak ada rekaman lagu pihak lain yang digunakan. Font WOFF2 di-host lokal dan f
 - [Aset dan QR](docs/ASSETS-AND-QR.md)
 - [Implementasi dan deployment](docs/IMPLEMENTATION.md)
 
-Langkah berikutnya: penyediaan database/role dan origin HTTPS staging, private staging dan normalisasi server, integrasi UI dengan sesi/reservasi, login/MFA admin, moderasi, lalu sinkronisasi Google Drive. Fondasi sesi dan kuota tersedia sebagai API, belum sebagai pengganti alur simpan demo. Kebijakan akses album tetap perlu disetujui terpisah. Jangan mengirim secret melalui source code atau chat.
+Langkah berikutnya: konfigurasi database/role, Auth/MFA, Secret Manager dan origin HTTPS staging, private staging dan normalisasi server, integrasi UI dengan sesi/reservasi, moderasi, lalu publikasi Google Drive. Fondasi sesi dan kuota tersedia sebagai API, belum sebagai pengganti alur simpan demo. Kebijakan akses album tetap perlu disetujui terpisah. Jangan mengirim secret melalui source code atau chat.

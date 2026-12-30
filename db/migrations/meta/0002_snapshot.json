@@ -1,0 +1,1231 @@
+{
+  "id": "b32c139d-5ced-415a-8572-f28d9204e483",
+  "prevId": "4ae00736-ca64-4c63-91d4-984c1622c74a",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "wcm.admin_audit_logs": {
+      "name": "admin_audit_logs",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "admin_audit_logs_event_id_events_id_fk": {
+          "name": "admin_audit_logs_event_id_events_id_fk",
+          "tableFrom": "admin_audit_logs",
+          "tableTo": "events",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "admin_audit_action": {
+          "name": "admin_audit_action",
+          "value": "\"wcm\".\"admin_audit_logs\".\"action\" IN ('drive_start', 'drive_connected', 'drive_failed', 'drive_disconnected', 'admin_grant', 'admin_revoke')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.upload_batches": {
+      "name": "upload_batches",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_digest": {
+          "name": "payload_digest",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consent_version": {
+          "name": "consent_version",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "upload_batches_event_id_guest_id_guests_event_id_id_fk": {
+          "name": "upload_batches_event_id_guest_id_guests_event_id_id_fk",
+          "tableFrom": "upload_batches",
+          "tableTo": "guests",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id",
+            "guest_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "batch_idempotency": {
+          "name": "batch_idempotency",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id",
+            "guest_id",
+            "idempotency_key"
+          ]
+        },
+        "batch_owner": {
+          "name": "batch_owner",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id",
+            "guest_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "batch_digest": {
+          "name": "batch_digest",
+          "value": "\"wcm\".\"upload_batches\".\"payload_digest\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.event_capacities": {
+      "name": "event_capacities",
+      "schema": "wcm",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "max_bytes": {
+          "name": "max_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_bytes": {
+          "name": "used_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reserved_bytes": {
+          "name": "reserved_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_capacities_event_id_events_id_fk": {
+          "name": "event_capacities_event_id_events_id_fk",
+          "tableFrom": "event_capacities",
+          "tableTo": "events",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_byte_capacity": {
+          "name": "event_byte_capacity",
+          "value": "\"wcm\".\"event_capacities\".\"max_bytes\" BETWEEN 14680064 AND 1099511627776 AND \"wcm\".\"event_capacities\".\"used_bytes\" >= 0 AND \"wcm\".\"event_capacities\".\"reserved_bytes\" >= 0 AND \"wcm\".\"event_capacities\".\"used_bytes\" + \"wcm\".\"event_capacities\".\"reserved_bytes\" <= \"wcm\".\"event_capacities\".\"max_bytes\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.drive_oauth_attempts": {
+      "name": "drive_oauth_attempts",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_admin_id": {
+          "name": "owner_admin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "admin_session_id": {
+          "name": "admin_session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_digest": {
+          "name": "state_digest",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verifier_digest": {
+          "name": "verifier_digest",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "drive_oauth_attempts_connection_id_event_id_owner_admin_id_drive_connections_id_event_id_owner_admin_id_fk": {
+          "name": "drive_oauth_attempts_connection_id_event_id_owner_admin_id_drive_connections_id_event_id_owner_admin_id_fk",
+          "tableFrom": "drive_oauth_attempts",
+          "tableTo": "drive_connections",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "connection_id",
+            "event_id",
+            "owner_admin_id"
+          ],
+          "columnsTo": [
+            "id",
+            "event_id",
+            "owner_admin_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "drive_oauth_attempts_connection_id_unique": {
+          "name": "drive_oauth_attempts_connection_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "connection_id"
+          ]
+        },
+        "drive_oauth_attempts_state_digest_unique": {
+          "name": "drive_oauth_attempts_state_digest_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "state_digest"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "drive_attempt_digest": {
+          "name": "drive_attempt_digest",
+          "value": "\"wcm\".\"drive_oauth_attempts\".\"state_digest\" ~ '^[0-9a-f]{64}$' AND \"wcm\".\"drive_oauth_attempts\".\"verifier_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "drive_attempt_status": {
+          "name": "drive_attempt_status",
+          "value": "\"wcm\".\"drive_oauth_attempts\".\"status\" IN ('pending', 'exchanging', 'complete', 'failed', 'superseded')"
+        },
+        "drive_attempt_expiry": {
+          "name": "drive_attempt_expiry",
+          "value": "\"wcm\".\"drive_oauth_attempts\".\"expires_at\" > \"wcm\".\"drive_oauth_attempts\".\"created_at\""
+        },
+        "drive_attempt_claim": {
+          "name": "drive_attempt_claim",
+          "value": "\"wcm\".\"drive_oauth_attempts\".\"status\" NOT IN ('exchanging', 'complete') OR \"wcm\".\"drive_oauth_attempts\".\"claimed_at\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.drive_connections": {
+      "name": "drive_connections",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_admin_id": {
+          "name": "owner_admin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "secret_name": {
+          "name": "secret_name",
+          "type": "varchar(250)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_version": {
+          "name": "secret_version",
+          "type": "varchar(280)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "secret_deleted_at": {
+          "name": "secret_deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_at": {
+          "name": "connected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "one_connected_drive_per_event": {
+          "name": "one_connected_drive_per_event",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"wcm\".\"drive_connections\".\"status\" = 'connected'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "drive_connections_event_id_events_id_fk": {
+          "name": "drive_connections_event_id_events_id_fk",
+          "tableFrom": "drive_connections",
+          "tableTo": "events",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "drive_connections_secret_name_unique": {
+          "name": "drive_connections_secret_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "secret_name"
+          ]
+        },
+        "drive_connection_identity": {
+          "name": "drive_connection_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "event_id",
+            "owner_admin_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "drive_connection_status": {
+          "name": "drive_connection_status",
+          "value": "\"wcm\".\"drive_connections\".\"status\" IN ('pending', 'connected', 'disconnected', 'failed', 'superseded')"
+        },
+        "drive_connected_secret": {
+          "name": "drive_connected_secret",
+          "value": "\"wcm\".\"drive_connections\".\"status\" <> 'connected' OR (\"wcm\".\"drive_connections\".\"secret_version\" IS NOT NULL AND \"wcm\".\"drive_connections\".\"connected_at\" IS NOT NULL AND \"wcm\".\"drive_connections\".\"secret_deleted_at\" IS NULL AND \"wcm\".\"drive_connections\".\"retired_at\" IS NULL)"
+        },
+        "drive_secret_resource": {
+          "name": "drive_secret_resource",
+          "value": "\"wcm\".\"drive_connections\".\"secret_name\" ~ '^projects/[a-z][a-z0-9-]+/secrets/wcm-drive-[0-9a-f-]{36}$' AND (\"wcm\".\"drive_connections\".\"secret_version\" IS NULL OR \"wcm\".\"drive_connections\".\"secret_version\" ~ '^projects/[a-z][a-z0-9-]+/secrets/wcm-drive-[0-9a-f-]{36}/versions/[0-9]+$')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.event_admins": {
+      "name": "event_admins",
+      "schema": "wcm",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_user_id": {
+          "name": "auth_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_admins_event_id_events_id_fk": {
+          "name": "event_admins_event_id_events_id_fk",
+          "tableFrom": "event_admins",
+          "tableTo": "events",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_admins_event_id_auth_user_id_pk": {
+          "name": "event_admins_event_id_auth_user_id_pk",
+          "columns": [
+            "event_id",
+            "auth_user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "admin_role": {
+          "name": "admin_role",
+          "value": "\"wcm\".\"event_admins\".\"role\" IN ('owner', 'moderator')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.events": {
+      "name": "events",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "slug": {
+          "name": "slug",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_id": {
+          "name": "public_id",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upload_enabled": {
+          "name": "upload_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "opens_at": {
+          "name": "opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closes_at": {
+          "name": "closes_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_photos": {
+          "name": "max_photos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
+        "issued_guests": {
+          "name": "issued_guests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "max_guests": {
+          "name": "max_guests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10000
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "events_slug_unique": {
+          "name": "events_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        },
+        "events_public_id_unique": {
+          "name": "events_public_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "public_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "event_slug": {
+          "name": "event_slug",
+          "value": "\"wcm\".\"events\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+        },
+        "event_public_id": {
+          "name": "event_public_id",
+          "value": "\"wcm\".\"events\".\"public_id\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+        },
+        "event_window": {
+          "name": "event_window",
+          "value": "\"wcm\".\"events\".\"closes_at\" > \"wcm\".\"events\".\"opens_at\""
+        },
+        "event_seven_photos": {
+          "name": "event_seven_photos",
+          "value": "\"wcm\".\"events\".\"max_photos\" = 7"
+        },
+        "event_guest_capacity": {
+          "name": "event_guest_capacity",
+          "value": "\"wcm\".\"events\".\"issued_guests\" >= 0 AND \"wcm\".\"events\".\"issued_guests\" <= \"wcm\".\"events\".\"max_guests\" AND \"wcm\".\"events\".\"max_guests\" BETWEEN 1 AND 100000"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.guests": {
+      "name": "guests",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guests_event_id_events_id_fk": {
+          "name": "guests_event_id_events_id_fk",
+          "tableFrom": "guests",
+          "tableTo": "events",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "guest_event_identity": {
+          "name": "guest_event_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "wcm.guest_quotas": {
+      "name": "guest_quotas",
+      "schema": "wcm",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_slots": {
+          "name": "used_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reserved_slots": {
+          "name": "reserved_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guest_quotas_event_id_guest_id_guests_event_id_id_fk": {
+          "name": "guest_quotas_event_id_guest_id_guests_event_id_id_fk",
+          "tableFrom": "guest_quotas",
+          "tableTo": "guests",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id",
+            "guest_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "guest_quotas_event_id_guest_id_pk": {
+          "name": "guest_quotas_event_id_guest_id_pk",
+          "columns": [
+            "event_id",
+            "guest_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "guest_seven_slots": {
+          "name": "guest_seven_slots",
+          "value": "\"wcm\".\"guest_quotas\".\"used_slots\" >= 0 AND \"wcm\".\"guest_quotas\".\"reserved_slots\" >= 0 AND \"wcm\".\"guest_quotas\".\"used_slots\" + \"wcm\".\"guest_quotas\".\"reserved_slots\" <= 7"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.rate_limits": {
+      "name": "rate_limits",
+      "schema": "wcm",
+      "columns": {
+        "scope": {
+          "name": "scope",
+          "type": "varchar(120)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hits": {
+          "name": "hits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rate_positive": {
+          "name": "rate_positive",
+          "value": "\"wcm\".\"rate_limits\".\"hits\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.guest_sessions": {
+      "name": "guest_sessions",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_digest": {
+          "name": "token_digest",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "session_guest": {
+          "name": "session_guest",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "guest_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "guest_sessions_event_id_guest_id_guests_event_id_id_fk": {
+          "name": "guest_sessions_event_id_guest_id_guests_event_id_id_fk",
+          "tableFrom": "guest_sessions",
+          "tableTo": "guests",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id",
+            "guest_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "guest_sessions_token_digest_unique": {
+          "name": "guest_sessions_token_digest_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_digest"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "session_digest": {
+          "name": "session_digest",
+          "value": "\"wcm\".\"guest_sessions\".\"token_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "session_lifetime": {
+          "name": "session_lifetime",
+          "value": "\"wcm\".\"guest_sessions\".\"expires_at\" > \"wcm\".\"guest_sessions\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "wcm.uploads": {
+      "name": "uploads",
+      "schema": "wcm",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "declared_bytes": {
+          "name": "declared_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charged_bytes": {
+          "name": "charged_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 14680064
+        },
+        "object_key": {
+          "name": "object_key",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'reserved'"
+        },
+        "quota_state": {
+          "name": "quota_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'reserved'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_bytes": {
+          "name": "normalized_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "upload_expiry_lookup": {
+          "name": "upload_expiry_lookup",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "guest_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "quota_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "uploads_event_id_guest_id_guest_quotas_event_id_guest_id_fk": {
+          "name": "uploads_event_id_guest_id_guest_quotas_event_id_guest_id_fk",
+          "tableFrom": "uploads",
+          "tableTo": "guest_quotas",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id",
+            "guest_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "guest_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "uploads_event_id_guest_id_batch_id_upload_batches_event_id_guest_id_id_fk": {
+          "name": "uploads_event_id_guest_id_batch_id_upload_batches_event_id_guest_id_id_fk",
+          "tableFrom": "uploads",
+          "tableTo": "upload_batches",
+          "schemaTo": "wcm",
+          "columnsFrom": [
+            "event_id",
+            "guest_id",
+            "batch_id"
+          ],
+          "columnsTo": [
+            "event_id",
+            "guest_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uploads_object_key_unique": {
+          "name": "uploads_object_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "object_key"
+          ]
+        },
+        "batch_position": {
+          "name": "batch_position",
+          "nullsNotDistinct": false,
+          "columns": [
+            "batch_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "upload_position": {
+          "name": "upload_position",
+          "value": "\"wcm\".\"uploads\".\"position\" BETWEEN 0 AND 6"
+        },
+        "upload_source": {
+          "name": "upload_source",
+          "value": "\"wcm\".\"uploads\".\"source\" IN ('photo', 'twibbon')"
+        },
+        "upload_input": {
+          "name": "upload_input",
+          "value": "\"wcm\".\"uploads\".\"declared_bytes\" BETWEEN 1 AND 10485760 AND \"wcm\".\"uploads\".\"mime_type\" IN ('image/jpeg', 'image/png', 'image/webp')"
+        },
+        "upload_charge": {
+          "name": "upload_charge",
+          "value": "\"wcm\".\"uploads\".\"charged_bytes\" = 14680064"
+        },
+        "upload_expiry": {
+          "name": "upload_expiry",
+          "value": "\"wcm\".\"uploads\".\"expires_at\" > \"wcm\".\"uploads\".\"created_at\""
+        },
+        "upload_state": {
+          "name": "upload_state",
+          "value": "(\"wcm\".\"uploads\".\"status\" = 'reserved' AND \"wcm\".\"uploads\".\"quota_state\" = 'reserved') OR (\"wcm\".\"uploads\".\"status\" = 'pending_review' AND \"wcm\".\"uploads\".\"quota_state\" = 'committed' AND \"wcm\".\"uploads\".\"normalized_bytes\" BETWEEN 1 AND 3145728 AND \"wcm\".\"uploads\".\"width\" BETWEEN 1 AND 2560 AND \"wcm\".\"uploads\".\"height\" BETWEEN 1 AND 2560 AND \"wcm\".\"uploads\".\"normalized_bytes\" IS NOT NULL AND \"wcm\".\"uploads\".\"width\" IS NOT NULL AND \"wcm\".\"uploads\".\"height\" IS NOT NULL) OR (\"wcm\".\"uploads\".\"status\" IN ('cancelled', 'expired') AND \"wcm\".\"uploads\".\"quota_state\" = 'released')"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "wcm": "wcm"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

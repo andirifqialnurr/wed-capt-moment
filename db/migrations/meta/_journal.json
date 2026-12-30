@@ -15,6 +15,13 @@
       "when": 1798430606756,
       "tag": "0001_backend_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798448791825,
+      "tag": "0002_admin_drive",
+      "breakpoints": true
     }
   ]
 }
